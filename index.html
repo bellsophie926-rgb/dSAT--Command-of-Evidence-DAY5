@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alina's dSAT - Inferences (Day 5 Boss Level)</title>
+    <style>
+        :root {
+            --bluebook-dark: #1e1e1e;
+            --bluebook-header: #f2f2f2;
+            --bluebook-border: #d2d2d2;
+            --bluebook-blue: #0077c8;
+            --bluebook-light-bg: #fafafa;
+            --success: #28a745;
+            --danger: #dc3545;
+            --warning: #ffc107;
+            --purple: #6f42c1;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: var(--bluebook-dark); display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .app-container { width: 95vw; height: 90vh; background-color: #fff; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.3); position: relative; }
+        
+        /* Header */
+        header { background-color: var(--bluebook-header); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--bluebook-border); font-weight: 600; color: #333; }
+        .timer { font-family: monospace; font-size: 1.2em; background: #e0e0e0; padding: 5px 12px; border-radius: 4px; font-weight: bold; transition: background-color 0.3s; }
+        .timer.urgent { background: var(--danger); color: white; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.8; } 100% { opacity: 1; } }
+        .teacher-link { font-size: 0.85em; color: #777; cursor: pointer; text-decoration: underline; margin-left: 15px; }
+        .teacher-link:hover { color: var(--purple); }
+
+        /* Views */
+        .view-section { display: none; flex: 1; overflow: hidden; }
+        .view-section.active { display: flex; }
+        
+        /* Split Screen */
+        .split-screen { flex: 1; width: 100%; display: flex;}
+        .left-panel { flex: 1; padding: 40px; border-right: 2px solid var(--bluebook-border); overflow-y: auto; background-color: var(--bluebook-light-bg); }
+        .passage { font-family: Georgia, serif; font-size: 1.25em; line-height: 1.8; color: #222; }
+        .right-panel { flex: 1; padding: 40px; overflow-y: auto; display: flex; flex-direction: column; }
+        .question-text { font-size: 1.15em; font-weight: bold; margin-bottom: 20px; color: #222; }
+        
+        /* Direction Checker for Inferences */
+        .direction-checker { background-color: #f3e5f5; border: 2px dashed var(--purple); padding: 15px; border-radius: 6px; margin-bottom: 25px; }
+        .direction-checker label { font-weight: bold; color: var(--purple); display: block; margin-bottom: 10px; }
+        .direction-checker select { padding: 8px; font-size: 1em; width: 100%; border-radius: 4px; border: 1px solid var(--purple); }
+        
+        /* Options */
+        .options-list { list-style: none; display: flex; flex-direction: column; gap: 15px; margin-bottom: 30px; }
+        .option-item { border: 1px solid var(--bluebook-border); border-radius: 6px; padding: 15px; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: flex-start; }
+        .option-item:hover { background-color: #f0f8ff; border-color: var(--bluebook-blue); }
+        .option-item.selected { background-color: #e6f3ff; border: 2px solid var(--bluebook-blue); box-shadow: 0 0 0 1px var(--bluebook-blue); }
+        .letter-circle { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #777; display: flex; justify-content: center; align-items: center; font-weight: bold; margin-right: 15px; flex-shrink: 0; }
+        .option-item.selected .letter-circle { background-color: var(--bluebook-blue); color: white; border-color: var(--bluebook-blue); }
+        .option-content { font-size: 1.05em; line-height: 1.5; color: #333; }
+        
+        /* Buttons */
+        .controls { display: flex; justify-content: space-between; margin-top: auto; }
+        button { padding: 10px 25px; font-size: 1em; font-weight: 600; border: none; border-radius: 20px; cursor: pointer; transition: 0.2s; }
+        .btn-submit { background-color: var(--bluebook-blue); color: white; }
+        .btn-submit:hover { background-color: #005f9e; }
+        .btn-next { background-color: #333; color: white; display: none; }
+        .btn-next:hover { background-color: #000; }
+        
+        .feedback { display: none; margin-top: 20px; padding: 20px; border-radius: 6px; font-size: 1.05em; line-height: 1.6; }
+        .feedback.correct { background-color: #d4edda; border-left: 5px solid var(--success); }
+        .feedback.incorrect { background-color: #f8d7da; border-left: 5px solid var(--danger); }
+        .pathology { margin-top: 10px; background: rgba(255,255,255,0.7); padding: 12px; border-radius: 4px; font-size: 0.95em; }
+        
+        .progress-bar { height: 4px; background: var(--bluebook-border); width: 100%;}
+        .progress-fill { height: 100%; background: var(--bluebook-blue); width: 0%; transition: width 0.3s; }
+
+        .center-view { flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px; width: 100%; overflow-y: auto; }
+        .code-box { background: #f4f4f4; border: 1px solid #ccc; padding: 15px; margin: 20px 0; border-radius: 5px; word-break: break-all; font-family: monospace; font-size: 1.1em; user-select: all; max-width: 600px;}
+        
+        /* Teacher Portal */
+        .teacher-container { width: 90%; max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; padding-bottom: 50px; }
+        textarea { width: 100%; height: 100px; padding: 10px; font-family: monospace; border-radius: 5px; border: 1px solid #ccc; }
+        .attempt-block { background: #fff; border: 2px solid var(--bluebook-border); border-radius: 8px; margin-bottom: 30px; overflow: hidden; }
+        .attempt-header { background: #f3e5f5; padding: 15px 20px; border-bottom: 2px solid var(--bluebook-border); display: flex; justify-content: space-between; font-weight: bold; font-size: 1.1em; }
+        .attempt-header.suspect { background: #fff3cd; color: #856404; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid var(--bluebook-border); padding: 10px; text-align: left; font-size: 0.95em; }
+        th { background-color: var(--bluebook-header); }
+        .pass { color: var(--success); font-weight: bold; }
+        .fail { color: var(--danger); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+    <header>
+        <div id="q-counter">Question 1 of 15</div>
+        <div>
+            Day 5: Inferences Boss Level (Zero-Inference Protocol)
+            <span class="teacher-link" onclick="openTeacherPortal()">[Teacher Portal]</span>
+        </div>
+        <div class="timer" id="timer-display">17:45</div>
+    </header>
+    
+    <div class="view-section active" id="quiz-view">
+        <div class="split-screen">
+            <div class="left-panel">
+                <div class="passage" id="passage-text">Loading passage...</div>
+            </div>
+            <div class="right-panel">
+                <div class="question-text" id="question-text">Which choice most logically completes the text?</div>
+                
+                <div class="direction-checker">
+                    <label>🚨 ALINA'S ZERO-INFERENCE PROTOCOL</label>
+                    <select id="direction-dropdown">
+                        <option value="">-- What is the ONLY valid logic path? --</option>
+                        <option value="fail1">Apply external real-world knowledge</option>
+                        <option value="strict">Strict Mathematical/Logical Overlap (A+B=C ONLY)</option>
+                        <option value="fail2">Predict the next historical event</option>
+                    </select>
+                </div>
+                
+                <ul class="options-list" id="options-list"></ul>
+                
+                <div class="controls">
+                    <button class="btn-submit" id="submit-btn" onclick="checkAnswer()">Submit Answer</button>
+                    <button class="btn-next" id="next-btn" onclick="nextQuestion()">Next Question ➡️</button>
+                    <button class="btn-submit" id="finish-btn" onclick="finishTest()" style="display:none; background-color: var(--success);">Generate Report</button>
+                </div>
+                
+                <div class="feedback" id="feedback-box"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="view-section center-view" id="completion-view">
+        <h2 id="end-title">🎉 Day 5 Challenge Complete!</h2>
+        <p style="margin-top: 15px; font-size: 1.1em;" id="end-msg">Copy the code below for your teacher's portal.</p>
+        <div class="code-box" id="submission-code">Generating code...</div>
+        <button class="btn-submit" onclick="copyCode()">Copy Code</button>
+    </div>
+
+    <div class="view-section center-view" id="teacher-view" style="align-items: flex-start; text-align: left;">
+        <div class="teacher-container">
+            <h2>👨‍🏫 Teacher Portal: Inference Pathology Analytics</h2>
+            <p>Paste the student's submission code below to decode their <b>entire attempt history</b> for Day 5.</p>
+            <div style="display: flex; gap: 10px;">
+                <textarea id="teacher-code-input" placeholder="Paste Base64 code here..."></textarea>
+            </div>
+            <div style="margin-top: 10px;">
+                <button class="btn-submit" onclick="decodeData()">Decode Report</button>
+                <button class="btn-next" style="display:inline-block; margin-left: 10px;" onclick="returnToQuiz()">Back to Quiz</button>
+                <button class="btn-next" style="display:inline-block; margin-left: 10px; background-color: #dc3545;" onclick="clearStudentHistory()">Clear All Local History</button>
+            </div>
+            
+            <div id="teacher-dashboard" style="display:none; width: 100%; margin-top: 20px;">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        // Type A (External Knowledge Traps)
+        { passage: "Biologist Dr. Aris studies the *V. planifolia* orchid. In its native habitat in Mexico, it is pollinated exclusively by the Melipona bee. However, when the orchid was introduced to Madagascar in the 19th century, it thrived vegetatively but failed to produce any vanilla pods for decades until a specific hand-pollination technique was invented by local botanists. Therefore, it is reasonable to conclude that ______", options: ["the Melipona bee is unable to survive in the climate of Madagascar.", "vanilla pods produced in Madagascar via hand-pollination are less flavorful than those naturally pollinated in Mexico.", "the native insect species of Madagascar were not pollinating the introduced *V. planifolia* orchids.", "the hand-pollination technique developed in Madagascar was eventually adopted by farmers in Mexico."], correct: 2, pathology: "<b>Trap Analysis:</b> (A) is a classic <b>Type A Trap (External/Overstep)</b>. We only know the bees weren't there pollinating; we do NOT know if they can 'survive' the climate. (B) and (D) introduce external variables (flavor, adoption by Mexico). (C) strictly mathematically states the facts: no pods without humans = local insects didn't do it." },
+        { passage: "A medieval historian analyzed the tax records of the English town of Oakhaven from 1345 to 1355. The records show a sudden, sharp decrease in the total number of households paying the 'hearth tax' starting in late 1349, a year coinciding with the arrival of the bubonic plague in the region. The tax rate and the geographic boundaries of the town remained unchanged throughout this decade. This data strongly suggests that ______", options: ["the bubonic plague was the single deadliest event in Oakhaven's history.", "fewer households in Oakhaven paid the hearth tax in 1350 than had paid it in 1348.", "the town council of Oakhaven lacked the authority to enforce tax collection during the chaotic period of the plague.", "residents of Oakhaven stopped using hearths to cook in order to avoid paying the burdensome tax."], correct: 1, pathology: "<b>Trap Analysis:</b> (C) and (D) are <b>Type A Traps (External Brainstorming)</b>. They sound like logical historical theories, but the text NEVER mentions enforcement authority or cooking habits. (B) is a strict mathematical deduction: if a sharp decrease started in 1349, the 1350 numbers must be lower than 1348." },
+        { passage: "The dietary habits of the extinct dire wolf (*Aenocyon dirus*) have been reconstructed using isotope analysis of fossilized bone collagen. Samples from dire wolves in the La Brea Tar Pits show a heavy reliance on large herbivores, particularly the ancient western horse. However, isotope samples from dire wolves found in the eastern United States from the exact same era show a completely different chemical signature, closely matching the isotopes found in woodland megafauna like the giant ground sloth. This suggests that ______", options: ["the ancient western horse went completely extinct before the giant ground sloth did.", "dire wolves were adaptable predators that altered their diets based on regional prey availability.", "eastern dire wolves were significantly larger and stronger than their western counterparts.", "the La Brea Tar Pits were an inherently more dangerous hunting ground than the eastern woodlands."], correct: 1, pathology: "<b>Trap Analysis:</b> (B) strictly bridges the two facts: Western ate horses + Eastern ate sloths = Diet changed based on region. (A), (C), and (D) are <b>Type A Traps</b>, introducing unstated variables like extinction timelines, physical size, or hunting danger." },
+        
+        // Type B (Overstepping / One Logical Leap Traps)
+        { passage: "In a corporate study on productivity, engineers were split into two groups. Group A worked in a traditional open-plan office with high levels of ambient noise. Group B worked in private, soundproofed cubicles. After six months, Group B produced 25% more lines of error-free code than Group A. However, Group B also reported significantly lower scores on the company's 'Interpersonal Connection and Team Cohesion' survey. Based on the study, management can logically infer that ______", options: ["employees working in open-plan offices will always prioritize socializing over completing their assigned tasks.", "soundproofing a workspace guarantees that an employee will write error-free code.", "moving Group B back to the open-plan office would immediately increase their team cohesion scores.", "there was an inverse relationship between the quantity of error-free code produced and the reported team cohesion in this specific study."], correct: 3, pathology: "<b>Trap Analysis:</b> (C) is a lethal <b>Type B Trap (Overstepping)</b>. You know privacy caused lower cohesion, but you CANNOT guarantee that moving them back will 'immediately' fix it (that's predicting the future). (D) conservatively summarizes the strict data provided." },
+        { passage: "Researchers studying the *Heliconius* butterfly discovered that two genetically distinct species within the genus evolved to have the exact same vibrant wing patterns. This shared pattern serves as a warning to predators that the butterflies are highly toxic. Because the two species inhabit the exact same regions of the Amazon rain forest and share the same predators, researchers conclude that this visual mimicry is an evolutionary adaptation that ______", options: ["forces the two species to fiercely compete with one another for the same toxic food sources.", "eliminates the need for the butterflies to produce defensive toxins entirely.", "increases the likelihood that local predators will quickly learn to avoid attacking either species.", "proves that the two species will eventually merge into a single, unified butterfly species."], correct: 2, pathology: "<b>Trap Analysis:</b> (D) is a <b>Type B Trap (Overstepping)</b>. Predicting future evolution (merging) is way beyond the text boundary. (C) perfectly bounds the logic: Same warning + Same predator = Predator learns faster (mutually beneficial adaptation)." },
+        { passage: "A city's public transit authority recently replaced its entire fleet of diesel-powered buses with electric buses. The stated goal was to reduce the city's overall carbon footprint. While the electric buses themselves produce zero tailpipe emissions during operation, the city's electrical grid is powered primarily by the burning of low-grade coal. Consequently, environmental economists caution that ______", options: ["the city's residents will soon refuse to ride the electric buses due to increased ticket prices.", "the transit authority's switch to electric buses may not reduce the city's overall carbon footprint as much as initially intended.", "electric buses are inherently less reliable and require more frequent maintenance than diesel buses.", "the city must immediately shut down its coal power plants to prevent a total environmental collapse."], correct: 1, pathology: "<b>Trap Analysis:</b> (D) is a massive <b>Type B Trap (Overstepping/Prescriptive)</b>. The text gives data, it does NOT tell the city what it 'must immediately' do. (B) strictly connects the facts: Zero tailpipe + Coal grid = Overall footprint reduction might be compromised." },
+        
+        // Type C (Extreme Words Traps)
+        { passage: "Materials scientists are testing a new synthetic polymer, Poly-V. In laboratory stress tests, Poly-V demonstrated a melting point 300 degrees Celsius higher than that of standard aluminum, while weighing 40% less. However, prolonged exposure to high-intensity ultraviolet (UV) radiation caused the polymer's molecular bonds to become brittle and micro-fracture. Consequently, engineers planning to use Poly-V for the exterior hull of a high-altitude aircraft must ______", options: ["completely redesign the aircraft to avoid any exposure to sunlight during flight.", "never use Poly-V in any aerospace applications due to its catastrophic failure under UV light.", "apply a protective UV-resistant coating or shielding to the Poly-V panels.", "assume that standard aluminum is always the superior choice for high-altitude aviation."], correct: 2, pathology: "<b>Trap Analysis:</b> (A), (B), and (D) are classic <b>Type C Traps (Extreme Words)</b>. 'Completely redesign', 'Never use', and 'Always superior' are fatal red flags. (C) provides a conservative, logical synthesis of the material's strength + its weakness." },
+        { passage: "Psychologist Dr. Varma conducted a study on memory retention. Participants were asked to memorize a list of 50 foreign vocabulary words. Group A studied the list for two continuous hours. Group B studied the list in four 30-minute intervals separated by 10-minute breaks. A week later, Group B recalled, on average, 40% more words than Group A. This experiment suggests that ______", options: ["studying continuously for two hours is entirely useless for long-term memory retention.", "incorporating breaks into a study session can lead to better retention than studying for the same total amount of time continuously.", "students who study in intervals will always score higher on academic exams than those who cram.", "the human brain is incapable of focusing on a single task for longer than 30 minutes at a time."], correct: 1, pathology: "<b>Trap Analysis:</b> (A) 'entirely useless', (C) 'always score higher', and (D) 'incapable of focusing' are all <b>Type C (Extreme) Traps</b>. (B) uses the conservative, boundary-respecting phrase 'can lead to better retention'." },
+        { passage: "During the 19th century, the expansion of the railroad network in the United States dramatically lowered the cost of transporting agricultural goods from the Midwest to the East Coast. Prior to the railroads, farmers relied on slow, expensive canal boats. As a direct result of the railroads' completion, Eastern city markets were suddenly flooded with cheaper Midwestern wheat. This historical shift likely meant that ______", options: ["every single canal boat operator in the United States was forced into bankruptcy.", "Eastern wheat farmers faced increased economic competition that they had not experienced prior to the railroads.", "the quality of Midwestern wheat proved to be universally superior to wheat grown on the East Coast.", "the United States immediately stopped importing any agricultural goods from Europe."], correct: 1, pathology: "<b>Trap Analysis:</b> (A) 'every single', (C) 'universally superior', and (D) 'immediately stopped any' are <b>Type C Traps</b>. (B) strictly bridges the facts: Cheaper midwest wheat in the East = Eastern farmers faced new competition." },
+
+        // Mixed Hard Level (Testing all protocols)
+        { passage: "Astronomers observing the galaxy cluster Abell 2744 noted that the light from distant background galaxies appeared distorted and magnified, forming curved 'arcs' around the cluster. This phenomenon, known as gravitational lensing, occurs when a massive foreground object bends the light of objects behind it. Because the visible mass of the stars and gas in Abell 2744 is insufficient to cause the extreme degree of lensing observed, astrophysicists conclude that ______", options: ["the background galaxies are actually emitting light that naturally travels in curved paths.", "Abell 2744 must contain a massive amount of invisible matter, often referred to as dark matter, contributing to its gravitational pull.", "our current telescopes are fundamentally flawed and cannot accurately measure light from distant galaxies.", "the stars within Abell 2744 are significantly older than the stars in the background galaxies."], correct: 1, pathology: "<b>Trap Analysis:</b> (A) defies the text's definition of lensing. (C) and (D) are <b>Type A/External Traps</b>. (B) solves the mathematical gap: Lensing requires huge mass + Visible mass is too low = There must be invisible mass." },
+        { passage: "The novel *Jane Eyre* by Charlotte Brontë frequently utilizes the literary device of the 'pathetic fallacy,' wherein the external weather reflects the internal emotional state of the protagonist. For instance, moments of intense grief or betrayal in Jane's life are invariably accompanied by fierce thunderstorms or freezing rain in the narrative. Therefore, if a reader encounters a chapter in the novel where the weather is described as calm, sunny, and entirely cloudless, the reader can reasonably infer that ______", options: ["Charlotte Brontë had grown tired of writing about storms and sought stylistic variety.", "the protagonist, Jane, is likely experiencing a period of emotional tranquility or joy.", "a catastrophic betrayal is about to occur, serving as an ironic contrast to the weather.", "this specific chapter was likely written by a different author and inserted later."], correct: 1, pathology: "<b>Trap Analysis:</b> (C) is a <b>Type B Overstep</b> (trying to outsmart the text with 'irony' when the text established a direct correlation). (A) and (D) are <b>Type A External Brainstorms</b>. (B) strictly follows the rule: Bad weather = Bad emotion, so Good weather = Good emotion." },
+        { passage: "In urban ecosystems, the presence of apex predators like coyotes often alters the behavior of smaller mesopredators, such as raccoons and feral cats. A three-year ecological tracking study in Chicago showed that in neighborhoods where coyote sightings were frequent, raccoon populations did not necessarily decrease, but the raccoons shifted their foraging activities entirely to the darkest hours of the night to avoid encountering the diurnal (day-active) coyotes. This behavioral shift implies that ______", options: ["coyotes in Chicago have completely eradicated the feral cat populations.", "raccoons are capable of adjusting their temporal activity patterns in response to predation risk.", "urban raccoons are slowly evolving into a completely blind, subterranean species.", "city officials must immediately remove all coyotes to protect the raccoon populations."], correct: 1, pathology: "<b>Trap Analysis:</b> (A) 'completely eradicated' (Type C). (C) 'evolving into blind species' (Type B Overstep/Absurd). (D) 'must immediately remove' (Type B Prescriptive). (B) is the strict, boring, mathematical summary of the text." },
+        { passage: "Economists studying consumer habits note that 'fast fashion' brands typically produce inexpensive clothing that deteriorates after only a few washes. Despite knowing the poor quality, many consumers continuously purchase from these brands because the initial price point is extremely low. However, over the course of five years, a consumer buying fast fashion will spend more money replacing worn-out garments than a consumer who buys a single, high-quality, expensive garment that lasts a decade. This illustrates that ______", options: ["fast fashion brands are engaged in illegal price-fixing schemes.", "all consumers actively desire to waste their money on poor-quality clothing.", "the long-term financial cost of purchasing low-quality items can exceed the cost of investing in durable goods.", "governments should ban the production of clothing that does not meet strict durability standards."], correct: 2, pathology: "<b>Trap Analysis:</b> (A) 'illegal price-fixing' (External Trap). (B) 'all consumers desire to waste' (Extreme/False motive). (D) 'governments should ban' (Prescriptive Overstep). (C) perfectly bounds the math: 5 years of cheap replacements > 1 durable purchase." },
+        { passage: "Geologists utilize radiometric dating to determine the age of igneous rocks. The technique relies on measuring the ratio of parent radioactive isotopes to their stable daughter isotopes. Because the decay rate (half-life) of a specific radioactive isotope is absolutely constant and unaffected by external environmental factors like heat or pressure, analyzing the isotope ratio within a sealed mineral crystal provides a highly accurate timestamp of when that crystal originally cooled and solidified. It follows that if a geologist knows the decay rate and can precisely measure the current isotope ratio, they ______", options: ["can determine the exact geographic location where the rock was originally formed.", "can calculate the precise amount of time that has passed since the mineral crystal formed.", "can definitively prove whether the rock was formed by a volcano or an asteroid impact.", "will always find the same isotope ratio in every rock sample across the entire planet."], correct: 1, pathology: "<b>Trap Analysis:</b> (A) 'geographic location' (Irrelevant Variable). (C) 'volcano vs asteroid' (Irrelevant Variable). (D) 'every rock across the planet' (Extreme). (B) strictly completes the equation: Know rate + Know current ratio = Know the age." },
+        { passage: "Linguists examining the decline of the Cornish language in the 18th century note that it was primarily spoken by rural fishermen and miners in Cornwall. When the English government mandated that English be the sole language of instruction in all state schools and the official language of commerce, fluency in English became a prerequisite for economic advancement. As younger generations entered the workforce, they predominantly adopted English. The decline of Cornish during this period indicates that ______", options: ["Cornish was an inherently inferior language that lacked the vocabulary for modern commerce.", "language survival is heavily influenced by its perceived utility for economic and social mobility.", "the English government completely exterminated the rural populations of Cornwall.", "nobody in Cornwall attempted to preserve the Cornish language through written texts."], correct: 1, pathology: "<b>Trap Analysis:</b> (A) 'inherently inferior' (External/Bias). (C) 'completely exterminated' (Extreme/False). (D) 'nobody attempted' (Extreme). (B) bounds the logic: English required for money/jobs = younger generation switches to English." }
+    ];
+
+    let currentQ = 0;
+    let selectedOptionIndex = null;
+    let questionStartTime = 0;
+    let currentAttemptData = []; 
+    
+    // Local Storage Anti-Cheat
+    let attemptHistory = JSON.parse(localStorage.getItem('alina_day5_history')) || [];
+    let currentAttemptNum = attemptHistory.length + 1;
+
+    let timeLeft = 1065; 
+    let timerInterval;
+
+    const views = document.querySelectorAll('.view-section');
+    const passageEl = document.getElementById('passage-text');
+    const optionsListEl = document.getElementById('options-list');
+    const qCounterEl = document.getElementById('q-counter');
+    const progressFill = document.getElementById('progress');
+    const directionDropdown = document.getElementById('direction-dropdown');
+    const submitBtn = document.getElementById('submit-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const finishBtn = document.getElementById('finish-btn');
+    const feedbackBox = document.getElementById('feedback-box');
+    const timerDisplay = document.getElementById('timer-display');
+    const letters = ['A', 'B', 'C', 'D'];
+
+    function formatTime(seconds) {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function startTimer() {
+        timerDisplay.innerText = formatTime(timeLeft);
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            timerDisplay.innerText = formatTime(timeLeft);
+            if(timeLeft <= 120) timerDisplay.classList.add('urgent');
+            if(timeLeft <= 0) {
+                clearInterval(timerInterval);
+                forceSubmitTest();
+            }
+        }, 1000);
+    }
+
+    function switchView(viewId) {
+        views.forEach(v => v.classList.remove('active'));
+        document.getElementById(viewId).classList.add('active');
+    }
+
+    function loadQuestion(index) {
+        if(index >= questions.length) return finishTest();
+
+        const q = questions[index];
+        passageEl.innerHTML = q.passage;
+        qCounterEl.innerText = `Question ${index + 1} of ${questions.length} (Attempt ${currentAttemptNum})`;
+        progressFill.style.width = `${((index) / questions.length) * 100}%`;
+        
+        directionDropdown.value = "";
+        directionDropdown.disabled = false;
+        selectedOptionIndex = null;
+        feedbackBox.style.display = 'none';
+        submitBtn.style.display = 'block';
+        nextBtn.style.display = 'none';
+        finishBtn.style.display = 'none';
+
+        questionStartTime = Date.now();
+
+        optionsListEl.innerHTML = '';
+        q.options.forEach((optText, i) => {
+            const li = document.createElement('li');
+            li.className = 'option-item';
+            li.onclick = () => selectOption(i);
+            li.innerHTML = `<div class="letter-circle">${letters[i]}</div><div class="option-content">${optText}</div>`;
+            optionsListEl.appendChild(li);
+        });
+    }
+
+    function selectOption(index) {
+        if(submitBtn.style.display === 'none') return;
+        selectedOptionIndex = index;
+        const items = document.querySelectorAll('.option-item');
+        items.forEach(item => item.classList.remove('selected'));
+        items[index].classList.add('selected');
+    }
+
+    function checkAnswer() {
+        const userDirection = directionDropdown.value;
+
+        if (userDirection === "") {
+            alert("🚨 PROTOCOL VIOLATION! 🚨\nYou must select a boundary protocol before answering.");
+            return;
+        }
+        if (userDirection !== "strict") {
+            alert("🚨 FATAL TRAP! 🚨\nInferences allow ZERO outside knowledge and ZERO predicting the future. Only strict overlap (A+B=C) is valid! Select the correct protocol to proceed.");
+            directionDropdown.value = "";
+            return;
+        }
+        if (selectedOptionIndex === null) {
+            alert("Select an option to proceed.");
+            return;
+        }
+
+        const timeTakenSeconds = Math.round((Date.now() - questionStartTime) / 1000);
+        const isCorrect = (selectedOptionIndex === questions[currentQ].correct);
+
+        currentAttemptData.push({
+            qNum: currentQ + 1,
+            direction: "Inference",
+            answer: letters[selectedOptionIndex],
+            status: isCorrect ? "PASS" : "FAIL",
+            time: timeTakenSeconds
+        });
+
+        directionDropdown.disabled = true;
+        submitBtn.style.display = 'none';
+        
+        if (currentQ < questions.length - 1) {
+            nextBtn.style.display = 'block';
+        } else {
+            finishBtn.style.display = 'block';
+            progressFill.style.width = '100%';
+            clearInterval(timerInterval); 
+        }
+        
+        feedbackBox.style.display = 'block';
+        if (isCorrect) {
+            feedbackBox.className = 'feedback correct';
+            feedbackBox.innerHTML = `<strong>✅ CORRECT! Perfect Boundary Control.</strong><br><div class="pathology">${questions[currentQ].pathology}</div>`;
+        } else {
+            feedbackBox.className = 'feedback incorrect';
+            feedbackBox.innerHTML = `<strong>❌ INCORRECT. You crossed the boundary!</strong> The correct answer is <b>${letters[questions[currentQ].correct]}</b>.<br><div class="pathology">${questions[currentQ].pathology}</div>`;
+        }
+    }
+
+    function nextQuestion() {
+        currentQ++;
+        loadQuestion(currentQ);
+    }
+
+    function saveAndGenerateCode() {
+        const sessionRecord = {
+            attemptNum: currentAttemptNum,
+            timestamp: new Date().toLocaleString(),
+            data: currentAttemptData
+        };
+        
+        attemptHistory.push(sessionRecord);
+        localStorage.setItem('alina_day5_history', JSON.stringify(attemptHistory));
+        
+        const rawJson = JSON.stringify(attemptHistory);
+        const encodedData = btoa(unescape(encodeURIComponent(rawJson))); 
+        document.getElementById('submission-code').innerText = encodedData;
+    }
+
+    function finishTest() {
+        saveAndGenerateCode();
+        switchView('completion-view');
+    }
+
+    function forceSubmitTest() {
+        if (selectedOptionIndex === null && currentQ < questions.length) {
+            currentAttemptData.push({
+                qNum: currentQ + 1,
+                direction: "Inference",
+                answer: "BLANK",
+                status: "FAIL (TIME UP)",
+                time: Math.round((Date.now() - questionStartTime) / 1000)
+            });
+        }
+        document.getElementById('end-title').innerText = "⏰ TIME IS UP!";
+        document.getElementById('end-title').style.color = "var(--danger)";
+        document.getElementById('end-msg').innerText = "The pace was not met. Copy the code for your teacher.";
+        saveAndGenerateCode();
+        switchView('completion-view');
+    }
+
+    function copyCode() {
+        const codeText = document.getElementById('submission-code').innerText;
+        navigator.clipboard.writeText(codeText).then(() => {
+            alert("✅ Secure code copied! Send to Teacher Portal.");
+        });
+    }
+
+    // --- TEACHER PORTAL ---
+    function openTeacherPortal() {
+        const pass = prompt("Enter Teacher Password (leave blank):");
+        if(pass !== null) switchView('teacher-view');
+    }
+
+    function returnToQuiz() {
+        switchView('quiz-view');
+    }
+
+    function clearStudentHistory() {
+        if(confirm("⚠️ WARNING: Are you sure you want to delete Alina's local attempt history for Day 5?")) {
+            localStorage.removeItem('alina_day5_history');
+            alert("Local history cleared. Next test will be Attempt 1.");
+            location.reload();
+        }
+    }
+
+    function decodeData() {
+        const inputCode = document.getElementById('teacher-code-input').value.trim();
+        const dashboard = document.getElementById('teacher-dashboard');
+        dashboard.innerHTML = ''; 
+
+        try {
+            const decodedJson = decodeURIComponent(escape(atob(inputCode)));
+            const historyArray = JSON.parse(decodedJson);
+            
+            if (!Array.isArray(historyArray)) throw new Error("Not an array");
+
+            historyArray.forEach(attempt => {
+                let htmlRows = '';
+                let totalTime = 0;
+                let correctCount = 0;
+
+                attempt.data.forEach(item => {
+                    totalTime += item.time;
+                    if(item.status === 'PASS') correctCount++;
+                    
+                    const statusClass = item.status === 'PASS' ? 'pass' : 'fail';
+                    htmlRows += `<tr>
+                        <td>${item.qNum}</td>
+                        <td>${item.answer}</td>
+                        <td class="${statusClass}">${item.status}</td>
+                        <td>${item.time}s</td>
+                    </tr>`;
+                });
+
+                const avgTime = attempt.data.length > 0 ? Math.round(totalTime / attempt.data.length) : 0;
+                const accuracy = attempt.data.length > 0 ? Math.round((correctCount / attempt.data.length) * 100) : 0;
+                
+                const isSuspect = attempt.attemptNum > 1 && avgTime < 15;
+                const headerClass = isSuspect ? 'attempt-header suspect' : 'attempt-header';
+                const warningMsg = isSuspect ? ` ⚠️ (Suspect: Avg time ${avgTime}s indicates memory-clicking)` : '';
+
+                const blockHtml = `
+                    <div class="attempt-block">
+                        <div class="${headerClass}">
+                            <span>Attempt #${attempt.attemptNum} ${warningMsg}</span>
+                            <span>${attempt.timestamp}</span>
+                        </div>
+                        <div style="padding: 15px; background: #fafafa; display: flex; justify-content: space-between; font-weight: bold; border-bottom: 1px solid #d2d2d2;">
+                            <span>Score: ${correctCount} / ${attempt.data.length} (${accuracy}%)</span>
+                            <span>Active Time: ${Math.floor(totalTime/60)}m ${totalTime%60}s</span>
+                            <span>Avg Time/Question: ${avgTime}s (Target: <71s)</span>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Q#</th>
+                                    <th>Student Answer</th>
+                                    <th>Status</th>
+                                    <th>Time Spent (s)</th>
+                                </tr>
+                            </thead>
+                            <tbody>${htmlRows}</tbody>
+                        </table>
+                    </div>
+                `;
+                dashboard.innerHTML += blockHtml;
+            });
+            
+            dashboard.style.display = 'block';
+
+        } catch (e) {
+            alert("❌ Invalid Code! Ensure you copied the entire string.");
+            console.error(e);
+        }
+    }
+
+    loadQuestion(0);
+    startTimer();
+</script>
+</body>
+</html>
